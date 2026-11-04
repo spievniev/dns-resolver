@@ -23,52 +23,6 @@ T random_int() {
     }
     return result;
 }
-}  // namespace
-
-uint16_t write_request(std::vector<uint8_t> &buffer, uint16_t payload_size, const std::string &qname, RRType qtype,
-                       bool enable_rd, bool enable_edns, bool enable_dnssec, bool enable_cookies, DNSCookies &cookies) {
-    auto id = random_int<uint16_t>();
-
-    // Write DNS header.
-    write_u16(buffer, id);
-    write_u16(buffer, static_cast<uint16_t>(enable_rd) << 8);  // flags
-    write_u16(buffer, 1);                                      // question count
-    write_u16(buffer, 0);                                      // answer count
-    write_u16(buffer, 0);                                      // authority count
-    write_u16(buffer, enable_edns ? 1 : 0);                    // additional count
-
-    // Write question.
-    write_domain(buffer, qname);
-    write_u16(buffer, qtype);
-    write_u16(buffer, DNSClass::Internet);
-
-    // Write the OPT pseudo-RR (RFC6891):
-    if (enable_edns) {
-        write_u8(buffer, 0);  // domain (must be root)
-        write_u16(buffer, RRType::OPT);
-        write_u16(buffer, payload_size);
-        write_u8(buffer, 0);  // extended rcode (empty in request)
-        write_u8(buffer, EDNS_VERSION);
-        write_u16(buffer, static_cast<uint16_t>(enable_dnssec) << 15);  // flags
-
-        if (enable_cookies) {
-            if (!cookies.client.has_value()) cookies.client = random_int<uint64_t>();
-            auto client_cookie = cookies.client.value();
-
-            uint16_t option_length = sizeof(client_cookie) + cookies.server.size();
-            write_u16(buffer, 4 + option_length);
-            write_u16(buffer, OptionCode::Cookies);
-            write_u16(buffer, option_length);
-            write_bytes(buffer, reinterpret_cast<uint8_t *>(&client_cookie), sizeof(client_cookie));
-            write_bytes(buffer, cookies.server.cbegin(), cookies.server.size());
-        } else {
-            // No options.
-            write_u16(buffer, 0);
-        }
-    }
-
-    return id;
-}
 
 class ResponseReader {
 public:
@@ -325,7 +279,7 @@ private:
             uint16_t upper_half = static_cast<uint16_t>(window_block) << 8;
             for (int i = 0; i < bitmap_length; i++) {
                 for (int j = 7; j >= 0; j--) {
-                    if (bitmap[i] & 1) rr_types.insert(static_cast<RRType>(upper_half | (i * 8 + j)));
+                    if (bitmap[i] & 1) rr_types.insert(static_cast<RRType>(upper_half | ((i * 8) + j)));
                     bitmap[i] >>= 1;
                 }
             }
@@ -440,6 +394,52 @@ private:
         return rr;
     }
 };
+}  // namespace
+
+uint16_t write_request(std::vector<uint8_t> &buffer, uint16_t payload_size, const std::string &qname, RRType qtype,
+                       bool enable_rd, bool enable_edns, bool enable_dnssec, bool enable_cookies, DNSCookies &cookies) {
+    auto id = random_int<uint16_t>();
+
+    // Write DNS header.
+    write_u16(buffer, id);
+    write_u16(buffer, static_cast<uint16_t>(enable_rd) << 8);  // flags
+    write_u16(buffer, 1);                                      // question count
+    write_u16(buffer, 0);                                      // answer count
+    write_u16(buffer, 0);                                      // authority count
+    write_u16(buffer, enable_edns ? 1 : 0);                    // additional count
+
+    // Write question.
+    write_domain(buffer, qname);
+    write_u16(buffer, qtype);
+    write_u16(buffer, DNSClass::Internet);
+
+    // Write the OPT pseudo-RR (RFC6891):
+    if (enable_edns) {
+        write_u8(buffer, 0);  // domain (must be root)
+        write_u16(buffer, RRType::OPT);
+        write_u16(buffer, payload_size);
+        write_u8(buffer, 0);  // extended rcode (empty in request)
+        write_u8(buffer, EDNS_VERSION);
+        write_u16(buffer, static_cast<uint16_t>(enable_dnssec) << 15);  // flags
+
+        if (enable_cookies) {
+            if (!cookies.client.has_value()) cookies.client = random_int<uint64_t>();
+            auto client_cookie = cookies.client.value();
+
+            uint16_t option_length = sizeof(client_cookie) + cookies.server.size();
+            write_u16(buffer, 4 + option_length);
+            write_u16(buffer, OptionCode::Cookies);
+            write_u16(buffer, option_length);
+            write_bytes(buffer, reinterpret_cast<uint8_t *>(&client_cookie), sizeof(client_cookie));
+            write_bytes(buffer, cookies.server.cbegin(), cookies.server.size());
+        } else {
+            // No options.
+            write_u16(buffer, 0);
+        }
+    }
+
+    return id;
+}
 
 Response read_response(const std::vector<uint8_t> &buffer, uint16_t request_id, const std::string &qname,
                        RRType qtype) {

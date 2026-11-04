@@ -2,6 +2,7 @@
 #include <arpa/inet.h>
 #include <netinet/in.h>
 #include <sys/socket.h>
+#include <unistd.h>
 #include <algorithm>
 #include <cassert>
 #include <cstdint>
@@ -78,23 +79,24 @@ const char *const ROOT_IP[] = {
 };
 
 // https://data.iana.org/root-anchors/root-anchors.xml
-const DS ROOT_DS[]
-    = {{
-           .key_tag = 20326,
-           .signing_algorithm = SigningAlgorithm::RSASHA256,
-           .digest_algorithm = DigestAlgorithm::SHA256,
-           .digest = {0xE0, 0x6D, 0x44, 0xB8, 0x0B, 0x8F, 0x1D, 0x39, 0xA9, 0x5C, 0x0B, 0x0D, 0x7C, 0x65, 0xD0, 0x84,
-                      0x58, 0xE8, 0x80, 0x40, 0x9B, 0xBC, 0x68, 0x34, 0x57, 0x10, 0x42, 0x37, 0xC7, 0xF8, 0xEC, 0x8D},
-           .data = {},
-       },
-       {
-           .key_tag = 38696,
-           .signing_algorithm = SigningAlgorithm::RSASHA256,
-           .digest_algorithm = DigestAlgorithm::SHA256,
-           .digest = {0x68, 0x3D, 0x2D, 0x0A, 0xCB, 0x8C, 0x9B, 0x71, 0x2A, 0x19, 0x48, 0xB2, 0x7F, 0x74, 0x12, 0x19,
-                      0x29, 0x8D, 0x0A, 0x45, 0x0D, 0x61, 0x2C, 0x48, 0x3A, 0xF4, 0x44, 0xA4, 0xC0, 0xFB, 0x2B, 0x16},
-           .data = {},
-       }};
+const DS ROOT_DS[] = {
+    {
+        .key_tag = 20326,
+        .signing_algorithm = SigningAlgorithm::RSASHA256,
+        .digest_algorithm = DigestAlgorithm::SHA256,
+        .digest = {0xE0, 0x6D, 0x44, 0xB8, 0x0B, 0x8F, 0x1D, 0x39, 0xA9, 0x5C, 0x0B, 0x0D, 0x7C, 0x65, 0xD0, 0x84,
+                   0x58, 0xE8, 0x80, 0x40, 0x9B, 0xBC, 0x68, 0x34, 0x57, 0x10, 0x42, 0x37, 0xC7, 0xF8, 0xEC, 0x8D,},
+        .data = {},
+    },
+    {
+        .key_tag = 38696,
+        .signing_algorithm = SigningAlgorithm::RSASHA256,
+        .digest_algorithm = DigestAlgorithm::SHA256,
+        .digest = {0x68, 0x3D, 0x2D, 0x0A, 0xCB, 0x8C, 0x9B, 0x71, 0x2A, 0x19, 0x48, 0xB2, 0x7F, 0x74, 0x12, 0x19,
+                   0x29, 0x8D, 0x0A, 0x45, 0x0D, 0x61, 0x2C, 0x48, 0x3A, 0xF4, 0x44, 0xA4, 0xC0, 0xFB, 0x2B, 0x16,},
+        .data = {},
+    },
+};
 
 struct query_timeout_error : public std::runtime_error {
     query_timeout_error() : std::runtime_error("Query timed out") {}
@@ -233,7 +235,7 @@ std::optional<std::vector<RR>> Resolver::resolve(const std::string &qname, RRTyp
     try {
         query_start = std::chrono::steady_clock::now();
         query_time_left_ms = query_timeout_ms;
-        return resolve_rec(fully_qualify_domain(qname), qtype, 0);
+        return resolve_rec(fully_qualify_domain(qname), qtype);
     } catch (const std::exception &e) {
         if (verbose) std::println(stderr, "Failed to resolve the domain: {}.", e.what());
         return std::nullopt;

@@ -123,6 +123,6 @@ private:
     Response send_request(std::vector<uint8_t> &buffer, const std::string &qname, RRType qtype, Nameserver &nameserver,
                           const Zone &zone, bool use_tcp);
 
-    std::optional<std::vector<RR>> resolve_rec(const std::string &qname, RRType qtype, int depth,
+    std::optional<std::vector<RR>> resolve_rec(const std::string &qname, RRType qtype, int depth = 0,
                                                std::shared_ptr<Zone> search_zone = nullptr);
 };

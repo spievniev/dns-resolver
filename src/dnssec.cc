@@ -360,8 +360,8 @@ std::unique_ptr<RRSIGDigest> new_rrsig_digest(EVP_MD_CTX *ctx, const DNSKEY &dns
         case SigningAlgorithm::ECDSAP384SHA384:
         case SigningAlgorithm::RSASHA512:        return std::make_unique<RRSIGStreamDigest>(ctx, algorithm, pkey.get());
         case SigningAlgorithm::ED25519:
-        case SigningAlgorithm::ED448:            return std::make_unique<RRSIGOneShotDigest>(ctx, algorithm, pkey.get());
-        default:                                 throw std::runtime_error("Unknown digest algorithm");
+        case SigningAlgorithm::ED448: return std::make_unique<RRSIGOneShotDigest>(ctx, algorithm, pkey.get());
+        default:                      throw std::runtime_error("Unknown digest algorithm");
     }
 }
 

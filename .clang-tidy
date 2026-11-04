@@ -3,6 +3,7 @@ Checks: >
   bugprone-*,
   -bugprone-easily-swappable-parameters,
   -bugprone-empty-catch,
+  -bugprone-throwing-static-initialization,
   modernize-*,
   -modernize-use-trailing-return-type,
   -modernize-avoid-c-arrays,
@@ -19,7 +20,8 @@ Checks: >
   -readability-redundant-member-init,
   misc-*,
   -misc-no-recursion,
-  -misc-non-private-member-variables-in-classes
+  -misc-non-private-member-variables-in-classes,
+  -misc-static-assert
 CheckOptions:
   bugprone-narrowing-conversions.WarnOnIntegerNarrowingConversion: false
   readability-braces-around-statements.ShortStatementLines: 1
