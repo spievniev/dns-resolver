@@ -113,8 +113,8 @@ private:
 
         for (;;) {
             auto byte = read_u8();
-            auto type = byte & LABEL_TYPE_MASK;
-            auto data = byte & LABEL_DATA_MASK;
+            uint8_t type = byte & LABEL_TYPE_MASK;
+            uint8_t data = byte & LABEL_DATA_MASK;
 
             if (type == LABEL_TYPE_NORMAL) {
                 auto label_length = data;
@@ -199,7 +199,7 @@ private:
 
         if (edns_version > EDNS_VERSION) throw std::runtime_error("Unsupported EDNS version");
 
-        while (data_length > 0) {
+        while (data_length >= 4) {
             auto option_code = read_u16<OptionCode>();
             auto option_length = read_u16();
             data_length -= 4;
@@ -220,6 +220,7 @@ private:
                 default: offset += option_length; break;
             }
         }
+        if (data_length != 0) throw std::runtime_error("Invalid option length");
 
         return opt;
     }
@@ -267,7 +268,7 @@ private:
     std::unordered_set<RRType> read_rr_type_bitmap(uint16_t data_length) {
         std::unordered_set<RRType> rr_types;
         std::vector<uint8_t> bitmap;
-        while (data_length > 0) {
+        while (data_length >= 2) {
             auto window_block = read_u8();
             auto bitmap_length = read_u8();
             data_length -= 2;
@@ -284,6 +285,7 @@ private:
                 }
             }
         }
+        if (data_length != 0) throw std::runtime_error("Invalid RR type bitmap length");
         return rr_types;
     }
 
