@@ -121,8 +121,14 @@ private:
                 if (label_length == 0) return;
 
                 if (offset + label_length > buffer.size()) throw std::runtime_error("Response is too short");
-                std::transform(buffer.cbegin() + offset, buffer.cbegin() + offset + label_length,
-                               std::back_inserter(domain), [](auto ch) { return std::tolower(ch); });
+
+                auto c = buffer.cbegin() + offset;
+                for (int i = 0; i < label_length; i++) {
+                    auto ch = *c++;
+                    if (ch == '.') throw std::runtime_error("Label must not contain '.'");
+                    domain.push_back(std::tolower(ch));
+                }
+
                 offset += label_length;
                 domain.push_back('.');
             } else if (allow_compression && type == LABEL_TYPE_POINTER) {
