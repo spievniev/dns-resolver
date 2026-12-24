@@ -52,7 +52,7 @@ fi
 trap "kill -- \$(cat $named_pid_path)" SIGINT SIGTERM EXIT
 
 # Wait for the named to sign the zones
-sleep 1
+sleep 3
 
 # Run tests
 passed=0

@@ -60,6 +60,9 @@ public:
     Resolver(const ResolverConfig &config = {});
     ~Resolver();
 
+    Resolver(const Resolver &) = delete;
+    Resolver &operator=(const Resolver &) = delete;
+
     std::optional<std::vector<RR>> resolve(const std::string &qname, RRType qtype = RRType::A);
 
 private:
