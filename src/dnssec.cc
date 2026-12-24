@@ -89,7 +89,7 @@ EVP_PKEY_unique_ptr load_ecdsa_key(const std::vector<uint8_t> &dnskey, const std
 
     EVP_PKEY_CTX_unique_ptr ctx{EVP_PKEY_CTX_new_from_name(nullptr, "EC", nullptr)};
     if (ctx == nullptr) throw std::runtime_error("Failed to create RSA context");
-    if (EVP_PKEY_fromdata_init(ctx.get()) != 1) throw std::runtime_error("Failed to init RSA PKEY");
+    if (EVP_PKEY_fromdata_init(ctx.get()) != 1) throw std::runtime_error("Failed to init ECDSA PKEY");
 
     EVP_PKEY *pkey = nullptr;
     if (EVP_PKEY_fromdata(ctx.get(), &pkey, EVP_PKEY_PUBLIC_KEY, params) != 1) {
@@ -744,4 +744,4 @@ bool authenticate_no_rrset(RRType rr_type, const std::string &domain, const std:
         return false;
     }
 }
-};  // namespace dnssec
+}  // namespace dnssec

@@ -35,7 +35,7 @@ std::optional<FeatureState> parse_feature_state(const std::string &str) {
     if (str == "require") return FeatureState::Require;
     return std::nullopt;
 }
-};  // namespace
+}  // namespace
 
 int main(int argc, char **argv) {
     ArgsCpp args;

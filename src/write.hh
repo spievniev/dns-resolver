@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <stdexcept>
 #include <string>
 #include <string_view>
 #include <type_traits>
@@ -10,7 +11,7 @@
 template <typename T, typename I>
 concept CastableEnum = std::is_scoped_enum_v<T> && std::same_as<std::underlying_type_t<T>, I>;
 
-inline void write_u8(std::vector<uint8_t> &buffer, uint16_t value) { buffer.push_back(value); }
+inline void write_u8(std::vector<uint8_t> &buffer, uint8_t value) { buffer.push_back(value); }
 
 void write_u8(std::vector<uint8_t> &buffer, CastableEnum<uint8_t> auto value) {
     write_u8(buffer, std::to_underlying(value));
@@ -53,6 +54,7 @@ inline void write_domain(std::vector<uint8_t> &buffer, std::string_view domain) 
 }
 
 inline void write_char_string(std::vector<uint8_t> &buffer, const std::string &str) {
+    if (str.length() > UINT8_MAX) throw std::runtime_error("String is too long");
     buffer.push_back(str.length());
     std::ranges::copy(str, std::back_inserter(buffer));
 }

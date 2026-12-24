@@ -71,7 +71,7 @@ test: $(BIND_CASES) $(MOCK_CASES)
 clean:
 	rm -rf $(OUT_DIR)
 
-install:
+install: $(BIN_PATH)
 	install -D -m755 $(BIN_PATH) $(BIN_INSTALL_PATH)
 
 uninstall:

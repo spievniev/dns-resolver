@@ -21,4 +21,4 @@ bool authenticate_no_ds(const std::string &domain, const std::vector<RR> &nsec3_
                         const std::vector<RR> &nsec_rrset, const std::string &zone_domain);
 bool authenticate_no_rrset(RRType rr_type, const std::string &domain, const std::vector<RR> &nsec3_rrset,
                            const std::vector<RR> &nsec_rrset, const std::string &zone_domain);
-};  // namespace dnssec
+}  // namespace dnssec

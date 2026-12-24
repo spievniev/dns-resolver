@@ -369,7 +369,7 @@ private:
             if (rr.ttl > MAX_TTL) rr.ttl = 0;
         }
 
-        if (offset + data_length > buffer.size()) throw std::runtime_error("Respose is too short");
+        if (offset + data_length > buffer.size()) throw std::runtime_error("Response is too short");
 
         auto rdata_offset = offset;
         switch (rr.type) {

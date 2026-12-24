@@ -1,5 +1,6 @@
 #include "encode.hh"
 #include <cstdint>
+#include <cstdlib>
 #include <string>
 #include <vector>
 
@@ -89,7 +90,7 @@ std::string base32hex_encode(const std::vector<uint8_t> &src) {
                 output.push_back(BASE32_TABLE[(it[3] & 0b1111100) >> 2]);
                 output.push_back(BASE32_TABLE[((it[3] & 0b11) << 3)]);
                 break;
-            default: static_assert("Unreachable");
+            default: std::abort();
         }
         output.push_back('=');
     }
