@@ -430,10 +430,12 @@ std::vector<RR> Resolver::get_unauthenticated_rrset(std::vector<RR> &rrset, RRTy
     if (rr_type == RRType::ANY) return rrset;
 
     std::vector<RR> result;
-    for (auto it = rrset.begin(); it != rrset.end(); ++it) {
+    for (auto it = rrset.begin(); it != rrset.end();) {
         if (it->type == rr_type) {
             result.push_back(std::move(*it));
-            it = rrset.erase(it) - 1;
+            it = rrset.erase(it);
+        } else {
+            ++it;
         }
     }
     return result;
@@ -441,11 +443,12 @@ std::vector<RR> Resolver::get_unauthenticated_rrset(std::vector<RR> &rrset, RRTy
 
 std::vector<RR> Resolver::get_unauthenticated_rrset(std::vector<RR> &rrset, RRType rr_type, const std::string &domain) {
     std::vector<RR> result;
-    for (auto it = rrset.begin(); it != rrset.end(); ++it) {
-        if (it->domain != domain) continue;
-        if (it->type == rr_type || rr_type == RRType::ANY) {
+    for (auto it = rrset.begin(); it != rrset.end();) {
+        if (it->domain == domain && (it->type == rr_type || rr_type == RRType::ANY)) {
             result.push_back(std::move(*it));
-            it = rrset.erase(it) - 1;
+            it = rrset.erase(it);
+        } else {
+            ++it;
         }
     }
     return result;
@@ -476,25 +479,30 @@ bool Resolver::authenticate_rrset(const std::vector<RR> &rrset, RRType rr_type, 
 
 std::vector<RR> Resolver::get_rrset(std::vector<RR> &rrset, RRType rr_type, const std::vector<RR> &nsec3_rrset,
                                     const std::vector<RR> &nsec_rrset, const Zone &zone) const {
-    assert(rr_type != RRType::ANY);
+    assert(rr_type != RRType::ANY && rr_type != RRType::RRSIG);
 
     std::vector<RR> result;
     std::vector<RR> current_rrset;
     std::vector<RRSIG> current_rrsigs;
     std::ranges::sort(rrset, {}, &RR::domain);
-    for (auto it = rrset.begin(); it != rrset.end(); ++it) {
+    for (auto it = rrset.begin(); it != rrset.end();) {
         // Check the condition before the iterator gets invalidated.
         auto is_end_of_group = it + 1 == rrset.end() || it->domain != (it + 1)->domain;
 
         if (it->type == rr_type) {
             current_rrset.push_back(std::move(*it));
-            it = rrset.erase(it) - 1;
+            it = rrset.erase(it);
         } else if (it->type == RRType::RRSIG) {
             auto &rrsig = std::get<RRSIG>(it->data);
-            if (rrsig.type_covered != rr_type) continue;
-
-            current_rrsigs.push_back(std::move(rrsig));
-            it = rrset.erase(it) - 1;
+            if (rrsig.type_covered == rr_type) {
+                current_rrsigs.push_back(std::move(rrsig));
+                it = rrset.erase(it);
+            } else {
+                ++it;
+                continue;
+            }
+        } else {
+            ++it;
         }
 
         if (is_end_of_group) {
@@ -513,22 +521,29 @@ std::vector<RR> Resolver::get_rrset(std::vector<RR> &rrset, RRType rr_type, cons
 std::vector<RR> Resolver::get_rrset(std::vector<RR> &rrset, RRType rr_type, const std::string &domain,
                                     const std::vector<RR> &nsec3_rrset, const std::vector<RR> &nsec_rrset,
                                     const Zone &zone) const {
-    assert(rr_type != RRType::ANY);
+    assert(rr_type != RRType::ANY && rr_type != RRType::RRSIG);
 
     std::vector<RR> result;
     std::vector<RRSIG> rrsigs;
-    for (auto it = rrset.begin(); it != rrset.end(); ++it) {
-        if (it->domain != domain) continue;
+    for (auto it = rrset.begin(); it != rrset.end();) {
+        if (it->domain != domain) {
+            ++it;
+            continue;
+        }
 
         if (it->type == rr_type) {
             result.push_back(std::move(*it));
-            it = rrset.erase(it) - 1;
+            it = rrset.erase(it);
         } else if (it->type == RRType::RRSIG) {
             auto &rrsig = std::get<RRSIG>(it->data);
-            if (rrsig.type_covered != rr_type) continue;
-
-            rrsigs.push_back(std::move(rrsig));
-            it = rrset.erase(it) - 1;
+            if (rrsig.type_covered == rr_type) {
+                rrsigs.push_back(std::move(rrsig));
+                it = rrset.erase(it);
+            } else {
+                ++it;
+            }
+        } else {
+            ++it;
         }
     }
 
