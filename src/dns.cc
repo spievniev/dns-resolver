@@ -105,7 +105,7 @@ private:
         return static_cast<T>(read_u16());
     }
 
-    void read_domain_rec(bool allow_compression, std::string &domain) {
+    void read_domain_rec(bool allow_compression, std::string &domain, std::unordered_set<size_t> &pointers) {
         const uint8_t LABEL_DATA_MASK = 0b00111111;
         const uint8_t LABEL_TYPE_MASK = 0b11000000;
         const uint8_t LABEL_TYPE_POINTER = 0b11000000;
@@ -123,7 +123,7 @@ private:
                 if (offset + label_length > buffer.size()) throw std::runtime_error("Response is too short");
 
                 auto c = buffer.cbegin() + offset;
-                for (int i = 0; i < label_length; i++) {
+                for (uint8_t i = 0; i < label_length; i++) {
                     auto ch = *c++;
                     if (ch == '.') throw std::runtime_error("Label must not contain '.'");
                     domain.push_back(std::tolower(ch));
@@ -135,8 +135,11 @@ private:
                 size_t label_offset = (static_cast<uint16_t>(data) << 8) | read_u8();
                 if (label_offset >= buffer.size()) throw std::runtime_error("Invalid offset in pointer label");
 
+                auto [_, inserted] = pointers.insert(label_offset);
+                if (!inserted) throw std::runtime_error("Invalid domain: pointers contain a loop");
+
                 ResponseReader rec_reader{buffer, label_offset};
-                rec_reader.read_domain_rec(allow_compression, domain);
+                rec_reader.read_domain_rec(allow_compression, domain, pointers);
 
                 // Pointer is always the last label.
                 return;
@@ -148,7 +151,8 @@ private:
 
     std::string read_domain(bool allow_compression = true) {
         std::string domain;
-        read_domain_rec(allow_compression, domain);
+        std::unordered_set<size_t> pointers;
+        read_domain_rec(allow_compression, domain, pointers);
         // Handle root domain.
         if (domain.empty()) return ".";
         if (domain.length() > MAX_DOMAIN_LENGTH) throw std::runtime_error("Domain is too long");
