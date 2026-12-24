@@ -231,10 +231,23 @@ struct RRWithData {
     std::vector<uint8_t> data;
 
     RRWithData(const RR &rr, std::vector<std::string_view> &&labels) : rr(rr), labels(labels) {}
+
+    bool operator==(const RRWithData &other) const { return rr.get() == other.rr.get(); }
+};
+
+struct Hash {
+    std::size_t operator()(const RRWithData &rr) const noexcept {
+        std::uint64_t h = 14695981039346656037ULL;  // FNV offset basis
+        for (std::uint8_t b : rr.data) {
+            h ^= static_cast<std::uint64_t>(b);
+            h *= 1099511628211ULL;  // FNV prime
+        }
+        return h;
+    }
 };
 
 std::vector<RRWithData> add_data_to_rrset(const std::vector<RR> &rrset) {
-    std::vector<RRWithData> result;
+    std::unordered_set<RRWithData, Hash> result;
     result.reserve(rrset.size());
     for (const auto &rr : rrset) {
         RRWithData rr_with_data{rr, domain_to_labels(rr.domain)};
@@ -278,9 +291,10 @@ std::vector<RRWithData> add_data_to_rrset(const std::vector<RR> &rrset) {
             case RRType::RRSIG:  throw std::runtime_error("RRSIG RR cannot have RRSIG");
             default:             throw std::runtime_error("Unknown RR type");
         }
-        result.push_back(rr_with_data);
+
+        result.insert(rr_with_data);
     }
-    return result;
+    return {std::make_move_iterator(result.begin()), std::make_move_iterator(result.end())};
 }
 
 class RRSIGDigest {
@@ -537,7 +551,7 @@ bool authenticate_rrset(const std::vector<RR> &rrset, const std::vector<RRSIG> &
         if (ctx == nullptr) return false;
 
         const auto &rrset_labels = rrs_with_data[0].labels;
-        auto time_now = time(nullptr);
+        auto time_now = static_cast<uint64_t>(time(nullptr));
         std::vector<uint8_t> canonical_domain;
         for (const auto &rrsig : rrsigs) {
             try {

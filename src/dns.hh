@@ -101,14 +101,20 @@ enum class HashAlgorithm : uint8_t {
 
 struct A {
     in_addr_t address;
+
+    bool operator==(const A &) const = default;
 };
 
 struct NS {
     std::string domain;
+
+    bool operator==(const NS &) const = default;
 };
 
 struct CNAME {
     std::string domain;
+
+    bool operator==(const CNAME &) const = default;
 };
 
 struct SOA {
@@ -119,24 +125,34 @@ struct SOA {
     uint32_t retry;
     uint32_t expire;
     uint32_t negative_ttl;
+
+    bool operator==(const SOA &) const = default;
 };
 
 struct HINFO {
     std::string cpu;
     std::string os;
+
+    bool operator==(const HINFO &) const = default;
 };
 
 struct TXT {
     std::vector<std::string> strings;
+
+    bool operator==(const TXT &) const = default;
 };
 
 struct AAAA {
     struct in6_addr address;
+
+    bool operator==(const AAAA &other) const { return std::ranges::equal(address.s6_addr, other.address.s6_addr); }
 };
 
 struct DNSCookies {
     std::optional<uint64_t> client;
     std::vector<uint8_t> server;
+
+    bool operator==(const DNSCookies &) const = default;
 };
 
 struct OPT {
@@ -144,6 +160,8 @@ struct OPT {
     uint8_t upper_extended_rcode;
     std::optional<DNSCookies> cookies;
     bool dnssec_ok;
+
+    bool operator==(const OPT &) const = default;
 };
 
 struct DS {
@@ -152,6 +170,8 @@ struct DS {
     DigestAlgorithm digest_algorithm;
     std::vector<uint8_t> digest;
     std::vector<uint8_t> data;
+
+    bool operator==(const DS &) const = default;
 };
 
 struct RRSIG {
@@ -166,12 +186,16 @@ struct RRSIG {
     std::vector<uint8_t> signature;
     // Data does not include the signature since it is only used to authenticate it.
     std::vector<uint8_t> data;
+
+    bool operator==(const RRSIG &) const = default;
 };
 
 struct NSEC {
     std::string next_domain;
     std::unordered_set<RRType> types;
     std::vector<uint8_t> data;
+
+    bool operator==(const NSEC &) const = default;
 };
 
 struct DNSKEY {
@@ -183,6 +207,8 @@ struct DNSKEY {
     std::vector<uint8_t> key;
     std::vector<uint8_t> data;
     uint16_t key_tag;
+
+    bool operator==(const DNSKEY &) const = default;
 };
 
 struct NSEC3 {
@@ -194,6 +220,8 @@ struct NSEC3 {
     std::vector<uint8_t> next_domain_hash;
     std::unordered_set<RRType> types;
     std::vector<uint8_t> data;
+
+    bool operator==(const NSEC3 &) const = default;
 };
 
 struct RR {
@@ -201,6 +229,8 @@ struct RR {
     RRType type;
     uint32_t ttl;
     std::variant<A, NS, CNAME, SOA, HINFO, TXT, AAAA, OPT, DS, RRSIG, NSEC, DNSKEY, NSEC3> data;
+
+    bool operator==(const RR &) const = default;
 };
 
 template <>
