@@ -185,6 +185,15 @@ void set_socket_timeout(int socket, uint64_t timeout_ms) {
         throw std::runtime_error("Failed to set receive/send timeout");
     }
 }
+
+class ZoneResolutionGuard {
+public:
+    ZoneResolutionGuard(std::shared_ptr<Zone> &zone) : zone(zone) { zone->is_being_resolved = true; }
+    ~ZoneResolutionGuard() { zone->is_being_resolved = false; }
+
+private:
+    std::shared_ptr<Zone> &zone;
+};
 }  // namespace
 
 Resolver::Resolver(const ResolverConfig &config)
@@ -621,9 +630,8 @@ std::optional<std::vector<RR>> Resolver::resolve_rec(const std::string &qname, R
                     const auto &nameserver_domain = std::get<std::string>(nameserver->address);
 
                     // Do not use this zone while it is being resolver to avoid infinite recursion.
-                    zone->is_being_resolved = true;
+                    ZoneResolutionGuard guard{zone};
                     auto opt_a_rrset = resolve_rec(nameserver_domain, RRType::A, depth + 1);
-                    zone->is_being_resolved = false;
 
                     if (!opt_a_rrset.has_value() || opt_a_rrset->empty()) {
                         throw std::runtime_error("Failed to get nameserver's address");
