@@ -33,6 +33,8 @@ using ECDSA_SIG_unique_ptr = std::unique_ptr<ECDSA_SIG, decltype([](auto *sig) {
 using EVP_MD_CTX_unique_ptr = std::unique_ptr<EVP_MD_CTX, decltype([](auto *ctx) { EVP_MD_CTX_free(ctx); })>;
 
 EVP_PKEY_unique_ptr load_rsa_key(const std::vector<uint8_t> &dnskey) {
+    if (dnskey.size() < 3) throw std::runtime_error("Invalid RSA key length");
+
     // If the first byte is non-zero, then it is the length,
     // if it is zero, then the length is encoded in the next two bytes.
     int exponent_size;
@@ -44,7 +46,7 @@ EVP_PKEY_unique_ptr load_rsa_key(const std::vector<uint8_t> &dnskey) {
         exponent_length = (static_cast<uint16_t>(dnskey[1]) << 8) | dnskey[2];
         exponent_size = 3;
     }
-    if (dnskey.size() - exponent_size <= exponent_length) throw std::runtime_error("Invalid RSA key length");
+    if (dnskey.size() <= exponent_length + exponent_size) throw std::runtime_error("Invalid RSA key length");
 
     BIGNUM_unique_ptr e{BN_bin2bn(dnskey.data() + exponent_size, exponent_length, nullptr)};
     BIGNUM_unique_ptr n{BN_bin2bn(dnskey.data() + exponent_size + exponent_length,
