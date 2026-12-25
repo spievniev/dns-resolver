@@ -537,6 +537,11 @@ bool authenticate_rrset(const std::vector<RR> &rrset, const std::vector<RRSIG> &
     if (rrset.empty()) return true;
     if (rrsigs.empty() || dnskeys.empty()) return false;
 
+    // Nameserver can only sign records within its zone.
+    for (const auto &rr : rrset) {
+        if (!rr.domain.ends_with(zone_domain)) return false;
+    }
+
     try {
         auto rrs_with_data = add_data_to_rrset(rrset);
         std::ranges::sort(rrs_with_data, [](const auto &a, const auto &b) {
