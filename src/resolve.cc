@@ -244,7 +244,8 @@ std::optional<std::vector<RR>> Resolver::resolve(const std::string &qname, RRTyp
     try {
         query_start = std::chrono::steady_clock::now();
         query_time_left_ms = query_timeout_ms;
-        return resolve_rec(fully_qualify_domain(qname), qtype);
+        std::unordered_set<std::string> followed_cnames;
+        return resolve_rec(fully_qualify_domain(qname), qtype, followed_cnames);
     } catch (const std::exception &e) {
         if (verbose) std::println(stderr, "Failed to resolve the domain: {}.", e.what());
         return std::nullopt;
@@ -587,7 +588,8 @@ Response Resolver::send_request(std::vector<uint8_t> &buffer, const std::string 
     return read_response(buffer, id, qname, qtype);
 }
 
-std::optional<std::vector<RR>> Resolver::resolve_rec(const std::string &qname, RRType qtype, int depth,
+std::optional<std::vector<RR>> Resolver::resolve_rec(const std::string &qname, RRType qtype,
+                                                     std::unordered_set<std::string> &followed_cnames, int depth,
                                                      std::shared_ptr<Zone> search_zone) {
     if (depth >= MAX_QUERY_DEPTH) throw std::runtime_error("Query is too deep");
 
@@ -621,7 +623,7 @@ std::optional<std::vector<RR>> Resolver::resolve_rec(const std::string &qname, R
         // Get zone's DNSKEYs.
         if (zone->enable_dnssec && zone->dnskeys.empty() && !zone->is_being_resolved) {
             zone->is_being_resolved = true;
-            auto dnskey_rrset = resolve_rec(zone->domain, RRType::DNSKEY, depth + 1, zone);
+            auto dnskey_rrset = resolve_rec(zone->domain, RRType::DNSKEY, followed_cnames, depth + 1, zone);
             zone->is_being_resolved = false;
 
             if (dnskey_rrset.has_value() && !dnskey_rrset->empty()) {
@@ -646,7 +648,7 @@ std::optional<std::vector<RR>> Resolver::resolve_rec(const std::string &qname, R
 
                     // Do not use this zone while it is being resolver to avoid infinite recursion.
                     ZoneResolutionGuard guard{zone};
-                    auto opt_a_rrset = resolve_rec(nameserver_domain, RRType::A, depth + 1);
+                    auto opt_a_rrset = resolve_rec(nameserver_domain, RRType::A, followed_cnames, depth + 1);
 
                     if (!opt_a_rrset.has_value() || opt_a_rrset->empty()) {
                         throw std::runtime_error("Failed to get nameserver's address");
@@ -749,8 +751,8 @@ std::optional<std::vector<RR>> Resolver::resolve_rec(const std::string &qname, R
                 }
 
                 // Follow the CNAMEs before looking for the answer.
-                std::vector<std::string> followed_cnames;
                 auto cname_rrset = get_rrset(response.answers, RRType::CNAME, nsec3_rrset, nsec_rrset, *zone);
+                bool followed_cname = false;
                 for (;;) {
                     if (std::ranges::contains(followed_cnames, sname)) throw std::runtime_error("CNAME loop");
 
@@ -760,8 +762,9 @@ std::optional<std::vector<RR>> Resolver::resolve_rec(const std::string &qname, R
                     // If the query type is CNAME, return it instead of following.
                     if (qtype == RRType::CNAME) return std::vector<RR>{std::move(*cname_rr)};
 
+                    followed_cname = true;
                     sname = std::get<CNAME>(cname_rr->data).domain;
-                    followed_cnames.push_back(cname_rr->domain);
+                    followed_cnames.insert(cname_rr->domain);
                 }
 
                 // Look for the answer.
@@ -810,9 +813,9 @@ std::optional<std::vector<RR>> Resolver::resolve_rec(const std::string &qname, R
                     break;
                 }
 
-                if (!followed_cnames.empty()) {
+                if (followed_cname) {
                     // No referral and no answer, but we followed CNAMEs. Restart the search with the new name.
-                    return resolve_rec(sname, qtype, depth);
+                    return resolve_rec(sname, qtype, followed_cnames, depth);
                 }
 
                 // Look for the authenticated denial of existence.
@@ -856,7 +859,7 @@ std::optional<std::vector<RR>> Resolver::resolve_rec(const std::string &qname, R
                     // refuse to answer, both of which are still valid answers.
                     missing_zone->nameservers = zone->nameservers;
 
-                    auto ds_rrset = resolve_rec(error.zone, RRType::DS, depth + 1);
+                    auto ds_rrset = resolve_rec(error.zone, RRType::DS, followed_cnames, depth + 1);
                     if (!ds_rrset.has_value()) throw std::runtime_error("Failed to fetch DS RRset");
                     missing_zone->dss.assign_range(rrset_to_data<DS>(std::move(ds_rrset.value())));
 
