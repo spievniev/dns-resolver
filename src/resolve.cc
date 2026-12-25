@@ -168,6 +168,7 @@ int count_common_labels(const std::string &a, const std::string &b) {
 }
 
 bool is_zone_closer(const std::string &sname, const std::string &old_zone, const std::string &new_zone) {
+    if (!sname.ends_with(new_zone)) return false;
     return count_common_labels(sname, new_zone) > count_common_labels(sname, old_zone);
 }
 
@@ -777,7 +778,7 @@ std::optional<std::vector<RR>> Resolver::resolve_rec(const std::string &qname, R
                 auto ns_rrset = get_unauthenticated_rrset(response.authority, RRType::NS);
                 for (auto &ns_rr : ns_rrset) {
                     if (referral_zone == nullptr) {
-                        if (!is_zone_closer(sname, zone->domain, ns_rr.domain)) break;  // Ignore referral.
+                        if (!is_zone_closer(sname, zone->domain, ns_rr.domain)) continue;  // Ignore referral.
                         referral_zone = new_zone(ns_rr.domain);
                     } else if (ns_rr.domain != referral_zone->domain) {
                         throw std::runtime_error(std::format("Authority contains multiple referrals: \"{}\" and \"{}\"",
