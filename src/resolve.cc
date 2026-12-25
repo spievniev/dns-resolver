@@ -842,6 +842,10 @@ std::optional<std::vector<RR>> Resolver::resolve_rec(const std::string &qname, R
                     nameserver->sent_bad_cookie = true;
                 }
                 // Try a different nameserver.
+            } catch (const dnssec::unknown_algorithm_error &) {
+                // Retry the same nameserver without DNSSEC.
+                zone_disable_dnssec(*zone);
+                i--;
             } catch (const missing_referral_error &error) {
                 // There was no referral due to the nameserver being authoritative for both zones.
                 // Restart the search in the correct zone.

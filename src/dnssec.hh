@@ -6,6 +6,11 @@
 #include "dns.hh"
 
 namespace dnssec {
+
+struct unknown_algorithm_error : public std::runtime_error {
+    unknown_algorithm_error() : std::runtime_error("Unknown algorithm") {}
+};
+
 int get_ds_digest_size(DigestAlgorithm algorithm);
 uint16_t compute_key_tag(const std::vector<uint8_t> &data);
 

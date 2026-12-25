@@ -242,7 +242,14 @@ private:
         ds.key_tag = read_u16();
         ds.signing_algorithm = read_u8<SigningAlgorithm>();
         ds.digest_algorithm = read_u8<DigestAlgorithm>();
-        read(dnssec::get_ds_digest_size(ds.digest_algorithm), ds.digest);
+
+        int size;
+        try {
+            size = dnssec::get_ds_digest_size(ds.digest_algorithm);
+        } catch (const dnssec::unknown_algorithm_error &) {
+            size = data_length - 4;
+        }
+        read(size, ds.digest);
 
         // Save data to authenticate the RRSIG later.
         ResponseReader data_reader{buffer, data_offset};

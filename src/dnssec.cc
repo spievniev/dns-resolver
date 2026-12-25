@@ -37,7 +37,7 @@ EVP_PKEY_unique_ptr load_rsa_key(const std::vector<uint8_t> &dnskey) {
 
     // If the first byte is non-zero, then it is the length,
     // if it is zero, then the length is encoded in the next two bytes.
-    int exponent_size;
+    uint16_t exponent_size;
     uint16_t exponent_length;
     if (dnskey[0] != 0) {
         exponent_length = dnskey[0];
@@ -121,7 +121,7 @@ EVP_PKEY_unique_ptr load_dnskey(const DNSKEY &dnskey) {
             return load_ecdsa_key(dnskey.key, "secp384r1");
         case SigningAlgorithm::ED25519: return load_eddsa_key(dnskey.key, EVP_PKEY_ED25519);
         case SigningAlgorithm::ED448:   return load_eddsa_key(dnskey.key, EVP_PKEY_ED448);
-        default:                        throw std::runtime_error("Unknown signing algorithm");
+        default:                        throw dnssec::unknown_algorithm_error();
     }
 }
 
@@ -163,7 +163,7 @@ std::vector<uint8_t> load_signature(const RRSIG &rrsig) {
         case SigningAlgorithm::ECDSAP384SHA384:
             if (rrsig.signature.size() != 96) throw std::runtime_error("Invalid RRSIG size");
             return load_ecdsa_signature(rrsig.signature);
-        default: throw std::runtime_error("Unknown signing algorithm");
+        default: throw dnssec::unknown_algorithm_error();
     }
 }
 
@@ -172,7 +172,7 @@ const EVP_MD *get_ds_digest_algorithm(DigestAlgorithm algorithm) {
         case DigestAlgorithm::SHA1:   return EVP_sha1();
         case DigestAlgorithm::SHA256: return EVP_sha256();
         case DigestAlgorithm::SHA384: return EVP_sha384();
-        default:                      throw std::runtime_error("Unknown digest algorithm");
+        default:                      throw dnssec::unknown_algorithm_error();
     }
 }
 
@@ -186,14 +186,14 @@ const EVP_MD *get_rrsig_digest_algorithm(SigningAlgorithm algorithm) {
         case SigningAlgorithm::RSASHA512:        return EVP_sha512();
         case SigningAlgorithm::ED25519:
         case SigningAlgorithm::ED448:            return nullptr;
-        default:                                 throw std::runtime_error("Unknown digest algorithm");
+        default:                                 throw dnssec::unknown_algorithm_error();
     }
 }
 
 const EVP_MD *get_nsec3_hash_algorithm(HashAlgorithm algorithm) {
     switch (algorithm) {
         case HashAlgorithm::SHA1: return EVP_sha1();
-        default:                  throw std::runtime_error("Unknown digest algorithm");
+        default:                  throw dnssec::unknown_algorithm_error();
     }
 }
 
@@ -377,7 +377,7 @@ std::unique_ptr<RRSIGDigest> new_rrsig_digest(EVP_MD_CTX *ctx, const DNSKEY &dns
         case SigningAlgorithm::RSASHA512:        return std::make_unique<RRSIGStreamDigest>(ctx, algorithm, pkey.get());
         case SigningAlgorithm::ED25519:
         case SigningAlgorithm::ED448: return std::make_unique<RRSIGOneShotDigest>(ctx, algorithm, pkey.get());
-        default:                      throw std::runtime_error("Unknown digest algorithm");
+        default:                      throw dnssec::unknown_algorithm_error();
     }
 }
 
