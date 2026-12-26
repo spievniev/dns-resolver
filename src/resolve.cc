@@ -146,6 +146,7 @@ std::string fully_qualify_domain(const std::string &domain) {
 
         fqd.push_back(tolower(domain[i]));
     }
+    if (domain.length() - label_index > MAX_LABEL_LENGTH) throw std::runtime_error("Label is too long");
     if (!domain.ends_with('.')) fqd.push_back('.');
 
     if (fqd.length() > MAX_DOMAIN_LENGTH) throw std::runtime_error("Domain is too long");
